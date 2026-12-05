@@ -9,7 +9,7 @@
 U64 perftNodes = 0;
 U64 variant = 0;
 
-void perft_child_legal(int depth, board* position) {
+void perft_child_legal(int depth, board* position, ThreadData *t) {
     if (depth == 0) {
         perftNodes++;
         variant++;
@@ -22,12 +22,12 @@ void perft_child_legal(int depth, board* position) {
         copyBoard(position, &copyPosition);
         legal_make_move(moveList->moves[moveCount], position, thread_pool.threads[0]);
         // call perft driver recursively
-        perft_child_legal(depth - 1, position);
-        takeBack(position, &copyPosition);
+        perft_child_legal(depth - 1, position, t);
+        takeBack(position, &copyPosition, t);
     }
 }
 
-void perft_root_legal(int depth, board* position) {
+void perft_root_legal(int depth, board* position, ThreadData *t) {
     moves moveList[1];
     legal_move_generator(moveList, position);
     for (int moveCount = 0; moveCount < moveList->count; moveCount++) {
@@ -35,7 +35,7 @@ void perft_root_legal(int depth, board* position) {
         copyBoard(position, &copyPosition);
         legal_make_move(moveList->moves[moveCount], position, thread_pool.threads[0]);
         // call perft driver recursively
-        perft_child_legal(depth - 1, position);
+        perft_child_legal(depth - 1, position, t);
 
         printf("%s%s", squareToCoordinates[getMoveSource(moveList->moves[moveCount])],
                squareToCoordinates[getMoveTarget(moveList->moves[moveCount])]);
@@ -45,13 +45,13 @@ void perft_root_legal(int depth, board* position) {
         printf(": %llu\n", variant);
 
         variant = 0;
-        takeBack(position, &copyPosition);
+        takeBack(position, &copyPosition, t);
     }
     printf("\n");
 }
 
 
-void perft_legal(int depth, board* position) {
+void perft_legal(int depth, board* position, ThreadData *t) {
     if (depth == 0) {
         perftNodes++;
         return;
@@ -63,12 +63,12 @@ void perft_legal(int depth, board* position) {
         copyBoard(position, &copyPosition);
         legal_make_move(moveList->moves[moveCount], position, thread_pool.threads[0]);
         // call perft driver recursively
-        perft_legal(depth - 1, position);
-        takeBack(position, &copyPosition);
+        perft_legal(depth - 1, position, t);
+        takeBack(position, &copyPosition, t);
     }
 }
 
-void perft_child_legal_bulk(int depth, board* position) {
+void perft_child_legal_bulk(int depth, board* position, ThreadData *t) {
     if (depth == 0) {
         perftNodes++;
         variant++;
@@ -87,12 +87,12 @@ void perft_child_legal_bulk(int depth, board* position) {
         struct copyposition copyPosition;
         copyBoard(position, &copyPosition);
         legal_make_move(moveList->moves[moveCount], position, thread_pool.threads[0]);
-        perft_child_legal_bulk(depth - 1, position);
+        perft_child_legal_bulk(depth - 1, position, t);
         takeBack(position, &copyPosition);
     }
 }
 
-void perft_root_legal_bulk(int depth, board* position) {
+void perft_root_legal_bulk(int depth, board* position, ThreadData *t) {
     moves moveList[1];
     legal_move_generator(moveList, position);
     for (int moveCount = 0; moveCount < moveList->count; moveCount++) {
@@ -115,7 +115,7 @@ void perft_root_legal_bulk(int depth, board* position) {
         printf(": %llu\n", variant);
 
         variant = 0;
-        takeBack(position, &copyPosition);
+        takeBack(position, &copyPosition, t);
     }
     printf("\n");
 }

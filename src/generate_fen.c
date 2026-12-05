@@ -72,7 +72,7 @@ FenString get_fen(board *pos) {
     return result;
 }
 
-int default_fen_generation(board *pos, int current_ply, FILE *out_file) {    
+int default_fen_generation(board *pos, int current_ply, FILE *out_file, ThreadData *t) {    
     if (current_ply == how_many_ply) {
         // Filter positions with eval too far from 0
         int eval = evaluate(pos);
@@ -100,7 +100,7 @@ int default_fen_generation(board *pos, int current_ply, FILE *out_file) {
         legal_make_move(moveList->moves[i], pos, thread_pool.threads[0]);
         legal_moves[legal_count++] = moveList->moves[i];
 
-        takeBack(pos, &cp);
+        takeBack(pos, &cp, t);
     }
     
     if (legal_count == 0) return 0;
@@ -112,8 +112,8 @@ int default_fen_generation(board *pos, int current_ply, FILE *out_file) {
     copyBoard(pos, &cp_step);
     
     legal_make_move(selected_move, pos, thread_pool.threads[0]);
-    int result = default_fen_generation(pos, current_ply + 1, out_file);
+    int result = default_fen_generation(pos, current_ply + 1, out_file, t);
         
-    takeBack(pos, &cp_step);
+    takeBack(pos, &cp_step, t);
     return result;
 }

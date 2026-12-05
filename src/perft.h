@@ -16,13 +16,13 @@ extern char* perftSuitFens[128];
 extern U64 perftNodes;
 extern U64 variant;
 
-void perft_legal(int depth, board* position);
+void perft_legal(int depth, board* position, ThreadData *t);
 void perftSuite();
-void perft_child_legal(int depth, board* position);
-void perft_root_legal(int depth, board* position);
+void perft_child_legal(int depth, board* position, ThreadData *t);
+void perft_root_legal(int depth, board* position, ThreadData *t);
 
-void perft_child_legal_bulk(int depth, board* position);
-void perft_root_legal_bulk(int depth, board* position);
+void perft_child_legal_bulk(int depth, board* position, ThreadData *t);
+void perft_root_legal_bulk(int depth, board* position, ThreadData *t);
 
 
 #endif //POTENTIAL_PERFT_H

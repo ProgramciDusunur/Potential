@@ -6,7 +6,7 @@
 #include "nnue.h"
 
 // parse FEN string
-void parseFEN(char *fen, board* position) {
+void parseFEN(char *fen, board* position, ThreadData *t) {
     // reset board position (bitboards)
     memset(position->bitboards, 0ULL, sizeof(position->bitboards));
     // reset board occupancies (bitboards)
@@ -124,7 +124,7 @@ void parseFEN(char *fen, board* position) {
     update_pinned(position);
     reset_finny_table();
     position->ply = 0;
-    position->accum_ply = 0;
-    nnue_refresh_accumulator(position);
-    nnue_refresh_threat_accumulator(position);
+    t->accum_ply = 0;
+    nnue_refresh_accumulator(position, t);
+    nnue_refresh_threat_accumulator(position, t);
 }

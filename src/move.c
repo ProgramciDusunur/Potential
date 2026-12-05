@@ -58,12 +58,10 @@ void copyBoard(board *p, struct copyposition *cp) {
     cp->full_moves = p->full_moves;
     cp->pinned[0] = p->pinned[0];
     cp->pinned[1] = p->pinned[1];
-    cp->pieceThreats = p->pieceThreats;
-
-    cp->accum_ply = p->accum_ply;
+    cp->pieceThreats = p->pieceThreats;    
 }
 
-void takeBack(board *p, struct copyposition *cp) {
+void takeBack(board *p, struct copyposition *cp, ThreadData *t) {
     memcpy(p->bitboards, cp->bitboards, sizeof(p->bitboards));
     memcpy(p->occupancies, cp->occupancies, sizeof(p->occupancies));
     p->hashKey = cp->hashKey;
@@ -83,7 +81,56 @@ void takeBack(board *p, struct copyposition *cp) {
     p->pinned[1] = cp->pinned[1];
     p->pieceThreats = cp->pieceThreats;
 
-    p->accum_ply = cp->accum_ply;
+    t->accum_ply -= 1;
+}
+
+void make_null_move(board *pos) {
+    pos->ply++;
+
+    // increment repetition index & store hash key
+    pos->repetitionIndex++;
+    pos->repetitionTable[pos->repetitionIndex] = pos->hashKey;
+
+    // hash enpassant if available
+    if (pos->enpassant != no_sq) { pos->hashKey ^= enpassantKeys[pos->enpassant]; }
+
+    // reset enpassant capture square
+    pos->enpassant = no_sq;
+
+    // switch the side, literally giving opponent an extra move to make
+    pos->side ^= 1;
+
+    // hash the side
+    pos->hashKey ^= sideKey;
+
+    init_threats(pos);
+}
+
+void take_back_null_move(board *p, struct copyposition *cp) {
+    memcpy(p->bitboards, cp->bitboards, sizeof(p->bitboards));
+    memcpy(p->occupancies, cp->occupancies, sizeof(p->occupancies));
+    p->hashKey = cp->hashKey;
+    p->pawnKey = cp->pawnKey;
+    p->minorKey = cp->minorKey;
+    p->majorKey = cp->majorKey;
+    p->whiteNonPawnKey = cp->whiteNonPawnKey;
+    p->blackNonPawnKey = cp->blackNonPawnKey;
+
+    memcpy(p->mailbox, cp->mailbox, sizeof(p->mailbox));
+    p->side = cp->side;
+    p->castle = cp->castle;
+    p->enpassant = cp->enpassant;
+    p->fifty = cp->fifty;
+    p->full_moves = cp->full_moves;
+    p->pinned[0] = cp->pinned[0];
+    p->pinned[1] = cp->pinned[1];
+    p->pieceThreats = cp->pieceThreats;
+
+    // decrement ply
+    p->ply--;
+
+    // decrement repetition index
+    p->repetitionIndex--;
 }
 
 // add move to the move list
@@ -653,14 +700,18 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
     bool is_full_refresh = (piece == K || piece == k || castling || enpass);
     U64 discoveryMask = (1ULL << sourceSquare) | (1ULL << targetSquare);
 
-    int prev_accum_ply = position->accum_ply;
-    position->accum_ply++;
-    int cur_accum_ply = position->accum_ply < (maxPly + 1) ? position->accum_ply : (maxPly + 1);
+    int prev_accum_ply = t->accum_ply;
+    t->accum_ply++;
+    int cur_accum_ply = t->accum_ply < (maxPly + 1) ? t->accum_ply : (maxPly + 1);
 
-    ThreatUpdates threat_updates;
-    if (!is_full_refresh) {
-        init_threat_updates(&threat_updates);
-    }
+    lazy_accumulator *accum = &t->lazy_accum[cur_accum_ply];
+
+    accum->dirty = true;
+    accum->side = position->side;
+    accum->move = move;
+    accum->is_full_refresh = is_full_refresh;
+    memcpy(accum->bitboards, position->bitboards, sizeof(accum->bitboards));
+    memcpy(accum->mailbox, position->mailbox, sizeof(accum->mailbox));    
    
     // increment fifty move rule counter
     position->fifty++;
@@ -668,12 +719,7 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
     if (piece == P || piece == p) {
         position->fifty = 0; // reset fifty move rule counter
     }
-
-    // stage 1: remove piece from source square
-    if (!is_full_refresh) {
-        update_piece_threats_buffer(&threat_updates, position, piece, sourceSquare,
-                                    false, true, discoveryMask, -1);
-    }
+    
     removePiece(position, piece, sourceSquare);
 
     // stage 2: remove captured piece
@@ -684,24 +730,13 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
         removePiece(position, ep_victim, ep_sq);
     } else if (capture) {
         assert(capturedPiece != NO_PIECE);
-        position->fifty = 0;
-
-        if (!is_full_refresh) {
-            update_piece_threats_buffer(&threat_updates, position, capturedPiece, targetSquare,
-                                        false, false, 0ULL, sourceSquare);
-        }
+        position->fifty = 0;        
         removePiece(position, capturedPiece, targetSquare);
     }
 
     // stage 3: place piece on target square
     int placed_piece = promote ? promotedPiece : piece;
-    addPiece(position, placed_piece, targetSquare);
-
-    if (!is_full_refresh) {
-        bool block_rays = !capture;
-        update_piece_threats_buffer(&threat_updates, position, placed_piece, targetSquare,
-                                    true, block_rays, discoveryMask, -1);
-    }
+    addPiece(position, placed_piece, targetSquare);    
 
     // hash enpassant if available (remove enpassant square from hash key )
     if (position->enpassant != no_sq) position->hashKey ^= enpassantKeys[position->enpassant];
@@ -725,31 +760,31 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
             case (g1):
                 removePiece(position, R, h1);
                 addPiece(position, R, f1);
-                nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, K, g1, R, f1, K, e1, R, h1);
+                //nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, K, g1, R, f1, K, e1, R, h1);
                 break;
 
             // white castles queen side
             case (c1):
                 removePiece(position, R, a1);
                 addPiece(position, R, d1);
-                nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, K, c1, R, d1, K, e1, R, a1);
+                //nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, K, c1, R, d1, K, e1, R, a1);
                 break;
 
             // black castles king side
             case (g8):
                 removePiece(position, r, h8);
                 addPiece(position, r, f8);
-                nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, k, g8, r, f8, k, e8, r, h8);
+                //nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, k, g8, r, f8, k, e8, r, h8);
                 break;
 
             // black castles queen side
             case (c8):
                 removePiece(position, r, a8);
                 addPiece(position, r, d8);
-                nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, k, c8, r, d8, k, e8, r, a8);
+                //nnue_update_add_add_sub_sub(position, prev_accum_ply, cur_accum_ply, k, c8, r, d8, k, e8, r, a8);
                 break;
         }
-    } else if (promote) {
+    } /*else if (promote) {
         if (capture) {
             nnue_update_add_sub_sub(position, prev_accum_ply, cur_accum_ply, promotedPiece, targetSquare, piece, sourceSquare, capturedPiece, targetSquare);
         } else {
@@ -763,7 +798,7 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
         nnue_update_add_sub_sub(position, prev_accum_ply, cur_accum_ply, piece, targetSquare, piece, sourceSquare, capturedPiece, targetSquare);
     } else {
         nnue_update_add_sub(position, prev_accum_ply, cur_accum_ply, piece, targetSquare, piece, sourceSquare);
-    }
+    }*/
 
     // hash castling
     position->hashKey ^= castleKeys[position->castle];
@@ -785,8 +820,18 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
     position->full_moves += position->side == black;
 
     init_threats(position);
+
+    int white_king_square = getLS1BIndex(position->bitboards[K]);
+    int black_king_square = getLS1BIndex(position->bitboards[k]);
+
+    accum->white_bucket = king_bucket(white, white_king_square);
+    accum->black_bucket = king_bucket(black, black_king_square);
+
+    accum->black_king_sq = black_king_square;
+    accum->white_king_sq = white_king_square;
     
-    if (piece == K || piece == k) {
+    /*if (piece == K || piece == k) {        
+
         int from_bucket = king_bucket(pieceColor(piece), sourceSquare);
         int to_bucket   = king_bucket(pieceColor(piece), targetSquare);
 
@@ -797,14 +842,14 @@ void legal_make_move(uint16_t move, board* position, ThreadData *t) {
             int king_side = piece == K ? white : black;
             nnue_update_finny(t, position, king_side, cur_accum_ply);
         }
-    }
+    }*/
 
     // Commit threat updates
-    if (is_full_refresh) {
+    /*if (is_full_refresh) {
         nnue_refresh_threat_accumulator(position);
     } else {
         apply_threat_updates(position, prev_accum_ply, cur_accum_ply, &threat_updates);
-    }
+    }*/
 }
 
 void legal_move_generator(moves *moveList, board* pos) {

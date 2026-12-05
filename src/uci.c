@@ -116,7 +116,7 @@ uint16_t parse_move(char *move_string, board* position) {
 }
 
 // parse UCI "position" command
-void parse_position(char *command, board* position) {
+void parse_position(char *command, board* position, ThreadData *t) {
     // shift pointer to the right where next token begins
     command += 9;
 
@@ -176,12 +176,12 @@ void parse_position(char *command, board* position) {
             legal_make_move(move, position, thread_pool.threads[0]);
 
             // Keep root position at index 0
-            if (position->accum_ply != 0) {
-                memcpy(position->accum_white[0], position->accum_white[position->accum_ply], sizeof(position->accum_white[0]));
-                memcpy(position->accum_black[0], position->accum_black[position->accum_ply], sizeof(position->accum_black[0]));
-                memcpy(position->threat_accum_white[0], position->threat_accum_white[position->accum_ply], sizeof(position->threat_accum_white[0]));
-                memcpy(position->threat_accum_black[0], position->threat_accum_black[position->accum_ply], sizeof(position->threat_accum_black[0]));
-                position->accum_ply = 0;
+            if (t->accum_ply != 0) {
+                memcpy(t->lazy_accum->accum_white[0], t->lazy_accum->accum_white[t->accum_ply], sizeof(t->lazy_accum->accum_white[0]));
+                memcpy(t->lazy_accum->accum_black[0], t->lazy_accum->accum_black[t->accum_ply], sizeof(t->lazy_accum->accum_black[0]));
+                memcpy(t->lazy_accum->threat_accum_white[0], t->lazy_accum->threat_accum_white[t->accum_ply], sizeof(t->lazy_accum->threat_accum_white[0]));
+                memcpy(t->lazy_accum->threat_accum_black[0], t->lazy_accum->threat_accum_black[t->accum_ply], sizeof(t->lazy_accum->threat_accum_black[0]));
+                t->accum_ply = 0;
             }
 
             // move current character mointer to the end of current move
@@ -430,7 +430,7 @@ void check_node_limit(my_time* time, ThreadData* t) {
 }
 
 
-void uciProtocol(int argc, char *argv[], board *position, my_time *time_ctrl) {
+void uciProtocol(int argc, char *argv[], board *position, my_time *time_ctrl, ThreadData *t) {
     setup_main_thread(position);
 
     position->ply = 0;
@@ -586,7 +586,7 @@ void uciProtocol(int argc, char *argv[], board *position, my_time *time_ctrl) {
         // parse UCI "position" command
         else if (strncmp(input, "position", 8) == 0) {
             // call parse position function
-            parse_position(input, position); 
+            parse_position(input, position, t); 
             
             setup_main_thread(position);
         }
@@ -603,7 +603,7 @@ void uciProtocol(int argc, char *argv[], board *position, my_time *time_ctrl) {
             clearStaticEvaluationHistory(thread_pool.threads[0]->ss);    
             
             // call parse position function
-            parse_position("position startpos", position);                    
+            parse_position("position startpos", position, t);                    
         }
 
         // parse UCI "go" command

@@ -21,7 +21,7 @@
 #define cmkPosition "r2q1rk1/ppp2ppp/2n1bn2/2b1p3/3pP3/3P1NPP/PPP1NPB1/R1BQ1RK1 b - - 0 9"
 #define repetitions "2r3k1/R7/8/1R6/8/8/P4KPP/8 w - - 0 40"
 
-void parseFEN(char *fen, board* position);
+void parseFEN(char *fen, board* position, ThreadData *t);
 
 
 #endif //POTENTIAL_FEN_H
