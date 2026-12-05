@@ -897,7 +897,7 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
         position->repetitionIndex--;
 
         // take move back
-        takeBack(position, &copyPosition);
+        takeBack(position, &copyPosition, t);
 
         if (time->stopped == 1) return 0;
 
@@ -1103,25 +1103,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         // preserve board state
         copyBoard(pos, &copyPosition);
 
-        pos->ply++;
-
-        // increment repetition index & store hash key
-        pos->repetitionIndex++;
-        pos->repetitionTable[pos->repetitionIndex] = pos->hashKey;
-
-        // hash enpassant if available
-        if (pos->enpassant != no_sq) { pos->hashKey ^= enpassantKeys[pos->enpassant]; }
-
-        // reset enpassant capture square
-        pos->enpassant = no_sq;
-
-        // switch the side, literally giving opponent an extra move to make
-        pos->side ^= 1;
-
-        // hash the side
-        pos->hashKey ^= sideKey;
-
-        init_threats(pos);
+        make_null_move(pos);
 
         prefetch_corrhist(pos, t);
 
@@ -1133,15 +1115,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
            depth - R where R is a reduction limit */
         score = -negamax(-beta, -beta + 1, depth - R, t, time, ss + 1, !predicted_cut_node);
 
-        // decrement ply
-        pos->ply--;
-
-        // decrement repetition index
-        pos->repetitionIndex--;
-
-        // restore board state
-        takeBack(pos, &copyPosition);
-
+        take_back_null_move(pos, &copyPosition);
 
         if (time->stopped == 1) return 0;
 
@@ -1266,7 +1240,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
                 pos->repetitionIndex--;
 
                 // take move back
-                takeBack(pos, &probcutCopy);
+                takeBack(pos, &probcutCopy, t);
 
                 if (probcut_value >= probcut_beta) {
                     writeHashEntry(pos->hashKey, probcut_value, raw_eval, move, probcut_depth, hashFlagAlpha, tt_pv, pos, pos->fifty);
@@ -1698,7 +1672,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         pos->repetitionIndex--;
 
         // take move back
-        takeBack(pos, &copyPosition);
+        takeBack(pos, &copyPosition, t);
 
         if (rootNode && t->id == 0) {
             nodes_spent_table[currentMove & 4095] += load_rlx(t->search_i.nodes_searched) - nodes_before_search;

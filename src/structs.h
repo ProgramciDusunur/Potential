@@ -25,6 +25,32 @@
 #define HIDDEN_SIZE 384
 #define HIDDEN_VECS (HIDDEN_SIZE / (int)VEC_ELEMENTS(int16_t))
 
+
+typedef struct {
+    // PSQT accumulator for white and black
+    v16u accum_white[HIDDEN_VECS];
+    v16u accum_black[HIDDEN_VECS];
+
+    // Threat accumulator for white and black
+    v16u threat_accum_white[HIDDEN_VECS];
+    v16u threat_accum_black[HIDDEN_VECS];    
+
+    uint8_t  white_king_sq;
+    uint8_t  black_king_sq;
+    uint8_t  white_bucket;
+    uint8_t  black_bucket;
+
+    uint16_t move;
+
+    bool dirty;
+    bool is_full_refresh;
+    bool side;
+
+    uint8_t mailbox[64];
+    U64 bitboards[12];
+
+} lazy_accumulator;
+
 // Finny Table entries
 typedef struct {
     int16_t  accum[HIDDEN_SIZE];   // the last computed accumulator for this bucket    
@@ -94,14 +120,7 @@ typedef struct {
 
     bool benchmark;    
 
-    int gamePhase;
-
-    v16u accum_white[maxPly + 2][HIDDEN_VECS];
-    v16u accum_black[maxPly + 2][HIDDEN_VECS];
-
-    int accum_ply;
-    v16u threat_accum_white[maxPly + 2][HIDDEN_VECS];
-    v16u threat_accum_black[maxPly + 2][HIDDEN_VECS];
+    int gamePhase;    
 } board;
 
 struct copyposition {
@@ -128,9 +147,7 @@ struct copyposition {
     int64_t psqt_score;
 
     U64 pinned[2];
-    threats pieceThreats;
-
-    int accum_ply;
+    threats pieceThreats;    
 };
 
 // transposition table data structure
@@ -274,7 +291,9 @@ typedef struct {
     int search_depth;                  // depth for this thread's search
     my_time *time;                     // pointer to shared time control
     int generation;
-    FinnyEntry finny_table[2][4][2];   // [stm][bucket][mirrored]
+    FinnyEntry finny_table[2][4][2];               // [stm][bucket][mirrored]
+    lazy_accumulator lazy_accum[maxPly + 2];       // lazy accumulator for accumulator updates
+    int accum_ply;
 } ThreadData;
 
 typedef struct {

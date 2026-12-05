@@ -63,7 +63,9 @@ enum {
 #define getMoveCastling(move) ((move & 0xF000) == mf_castling)
 
 void copyBoard(board *p, struct copyposition *cp);
-void takeBack(board *p, struct copyposition *cp);
+void takeBack(board *p, struct copyposition *cp, ThreadData *t);
+void make_null_move(board *p);
+void take_back_null_move(board *pos, struct copyposition *cp);
 
 // Pawn attack masks pawnAttacks[side][square]
 extern U64 pawnAttacks[2][64];
@@ -91,8 +93,6 @@ extern const int rookRelevantBits[64];
 extern U64 rookMagic[64];
 extern U64 bishopMagic[64];
 
-void copyBoard(board *p, struct copyposition *cp);
-void takeBack(board *p, struct copyposition *cp);
 void addMove(moves *moveList, uint16_t move);
 bool isTactical(uint16_t move);
 U64 getKingAttacks(int square);
