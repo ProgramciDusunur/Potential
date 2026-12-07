@@ -5,7 +5,7 @@
 #include "nnue.h"
 #include "simd.h"
 
-#define TILE_VECS 12
+#define TILE_VECS 8
 
 extern uint64_t lineBB[64][64];
 extern uint64_t rayBB[64][64];

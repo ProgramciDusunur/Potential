@@ -14,7 +14,7 @@
 #define STR_HELPER(x) #x
 #define STR(x) STR_HELPER(x)
 
-#define TILE_VECS 12
+#define TILE_VECS 8
 
 INCBIN(Net, STR(EVALFILE));
 
@@ -716,7 +716,7 @@ int nnue_evaluate_pos(board *pos) {
     if (out_bucket > OUTPUT_BUCKETS - 1) out_bucket = OUTPUT_BUCKETS - 1;
 
    __attribute__((aligned(64))) uint8_t l1_out[2 * L1];
-    uint16_t nnz_tiles[528];
+    uint16_t nnz_tiles[NNZ_BUFFER_SIZE];
     int32_t l2_out[L2];
     int32_t l3_out[L3];
 

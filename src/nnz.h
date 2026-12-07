@@ -4,9 +4,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "simd.h"
+#include "structs.h"
 
-#define NNZ_MAX_TILES 192
-#define NNZ_BUFFER_SIZE 208
+#define NNZ_MAX_TILES (L1 / 2)
+#define NNZ_BUFFER_SIZE (L1 / 2 + 16)
 
 extern uint16_t NONZERO_INDICES[256][8];
 
