@@ -17,8 +17,7 @@
 // L2 -> L3 quantization
 #define Q2 64
 
-// Hidden Layer 1 Size
-#define L1 384
+// Hidden Layer 1 Size (L1) is defined in structs.h
 // Hidden Layer 2 Size
 #define L2 16
 // Hidden Layer 3 Size

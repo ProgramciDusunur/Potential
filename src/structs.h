@@ -22,7 +22,8 @@
 #define maxPly 256
 #define MAX_THREADS 512
 
-#define HIDDEN_SIZE 384
+#define L1 512
+#define HIDDEN_SIZE L1
 #define HIDDEN_VECS (HIDDEN_SIZE / (int)VEC_ELEMENTS(int16_t))
 
 // Finny Table entries
