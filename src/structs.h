@@ -275,7 +275,7 @@ typedef struct {
     int search_depth;                  // depth for this thread's search
     my_time *time;                     // pointer to shared time control
     int generation;
-    FinnyEntry finny_table[2][16][2];   // [stm][bucket][mirrored]
+    FinnyEntry finny_table[2][32][2];   // [stm][bucket][mirrored]
 } ThreadData;
 
 typedef struct {
