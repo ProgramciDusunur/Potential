@@ -25,7 +25,7 @@
 
 
 #define OUTPUT_BUCKETS 8
-#define INPUT_BUCKETS 16
+#define INPUT_BUCKETS 32
 
 #define SCALE 400
 

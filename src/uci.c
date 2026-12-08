@@ -17,7 +17,7 @@
 #include <sys/types.h>
 #endif
 
-#define VERSION "4.34.23"
+#define VERSION "4.35.23"
 #define BENCH_DEPTH 10
 #define MAX_THREADS 512
 
