@@ -1178,6 +1178,14 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
         // Refutation, our opponent has an argument
         if (score < beta) {
+
+            // Even if our opponent has an argument, it only narrowly escapes being cut-off, 
+            // so we don't have care much about sub moves, reduce more them
+            if (score >= beta - 60 && depth >= 2) {
+                depth--;
+            }
+
+
             // store null move refutation move
             ss->nmp_refutation_move = ss->move;
 
