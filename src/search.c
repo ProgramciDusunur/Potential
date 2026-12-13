@@ -1413,7 +1413,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         // SEE PVS Pruning
         int seeThreshold =
                 notTactical ? SEE_QUIET_THRESHOLD * lmrDepth - (moveHistory * SEE_QUIET_HIST_MULT) / SEE_QUIET_HIST_DIVISOR : SEE_NOISY_THRESHOLD * lmrDepth * lmrDepth;
-        if (lmrDepth <= SEE_DEPTH && moves_seen > 0 && isNotMated && !SEE(pos, currentMove, seeThreshold))
+        if (!rootNode&& lmrDepth <= SEE_DEPTH && moves_seen > 0 && isNotMated && !SEE(pos, currentMove, seeThreshold))
             continue;
 
         int previous_move_target_square = getMoveTarget((ss - 1)->move);
