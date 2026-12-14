@@ -303,7 +303,8 @@
 // position repetition detection
 int isRepetition(board* position) {
     // loop over repetition indicies range
-    for (int index = 0; index < position->repetitionIndex; index++) {
+    int lb = (position->repetitionIndex - position->fifty-1>=0)?(position->repetitionIndex - position->fifty-1):0;
+    for (int index = lb; index < position->repetitionIndex; index++) {
         // if we found the hash key same with a current
         if (position->repetitionTable[index] == position->hashKey) {
             // we found a repetition

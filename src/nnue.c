@@ -587,7 +587,7 @@ static inline int propagate_l3_to_out(const int32_t *input, int out_bucket) {
 
     for (int i = 0; i < L3; i++) {
         int32_t act = input[i];
-        if (!act) continue;
+        // if (!act) continue;
         out_sum += (int64_t)act * weights->l3w[i][out_bucket];
     }
 
