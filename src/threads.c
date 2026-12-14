@@ -62,7 +62,7 @@ void free_threads(void) {
 uint64_t total_nodes(void) {
     uint64_t nodes = 0;
     for (int i = 0; i < thread_pool.thread_count; i++) {        
-        nodes += (thread_pool.threads[i]->search_i.nodes_searched);
+        nodes += load_rlx(thread_pool.threads[i]->search_i.nodes_searched);
     }
     return nodes;
 }
@@ -219,7 +219,7 @@ void start_helpers(board *root_pos, int depth, my_time *time) {
         t->pos.seldepth = 0;
 
         // Reset search info
-        t->search_i.nodes_searched=0;
+        store_rlx(t->search_i.nodes_searched, 0);
         t->search_i.stopped = false;
 
         // Clear search stack
