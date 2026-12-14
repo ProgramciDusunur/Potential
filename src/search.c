@@ -130,8 +130,9 @@
   TUNE_INT LMP_MULTIPLIER = 2907;
   TUNE_INT LMP_HIST_LIMIT_NEG = 5790;
   TUNE_INT LMP_HIST_LIMIT_POS = 6216;
-  TUNE_INT LMP_HIST_MULT = 261;
-  TUNE_INT LMP_HIST_DIVISOR = 17409;
+  TUNE_INT LMP_HIST_MULT = 15720;
+  TUNE_INT LMP_HIST_DIVISOR = (1<<20);
+//   TUNE_INT LMP_HIST_MUL = 61677;
 
 /*╔═════════════╗
   ║   Probcut   ║
@@ -340,7 +341,7 @@ void pick_next_move(int moveNum, moves *moveList, int *move_scores) {
 
     int bestIndex = best & 0xff;
 
-    if (bestIndex != moveNum) {
+    // if (bestIndex != moveNum) {
         int tempScore = move_scores[moveNum];
         move_scores[moveNum] = move_scores[bestIndex];
         move_scores[bestIndex] = tempScore;
@@ -348,7 +349,7 @@ void pick_next_move(int moveNum, moves *moveList, int *move_scores) {
         uint16_t tempMove = moveList->moves[moveNum];
         moveList->moves[moveNum] = moveList->moves[bestIndex];
         moveList->moves[bestIndex] = tempMove;
-    }
+    // }
 }
 
 void init_move_scores(moves *moveList, int *move_scores, uint16_t tt_move, ThreadData *t, SearchStack *ss) {
@@ -716,7 +717,7 @@ void scaleTime(my_time* time, uint8_t bestMoveStability, uint8_t evalStability, 
     double bestMoveScale[5] = {TM_BEST_MOVE_SCALE_0, TM_BEST_MOVE_SCALE_1, TM_BEST_MOVE_SCALE_2, TM_BEST_MOVE_SCALE_3, TM_BEST_MOVE_SCALE_4};
     double evalScale[5] = {TM_EVAL_SCALE_0, TM_EVAL_SCALE_1, TM_EVAL_SCALE_2, TM_EVAL_SCALE_3, TM_EVAL_SCALE_4};
     double complexityScale = my_max_double(TM_COMPLEXITY_BASE + clamp_double(complexity, 0.0, 200.0) / TM_COMPLEXITY_DIVISOR, 1.0);
-    uint64_t total = load_rlx(t->search_i.nodes_searched);
+    uint64_t total = (t->search_i.nodes_searched);
     double not_bm_nodes_fraction = total > 0 ?
        (double)nodes_spent_table[move & 4095] / (double)total : 0.5;
     double node_scaling_factor = (TM_NODE_FRACTION_BASE - not_bm_nodes_fraction) * TM_NODE_MULTIPLIER;
@@ -731,7 +732,7 @@ bool has_enemy_any_threat(board *pos) {
 }
 
 int get_draw_score(ThreadData *t) {
-    return (load_rlx(t->search_i.nodes_searched) & 3) - 2; // Randomize between -2 and +2
+    return ((t->search_i.nodes_searched) & 3) - 2; // Randomize between -2 and +2
 }
 
 int get_tt_cutoff_score(int tt_score, int beta) {
@@ -746,10 +747,10 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
         if (time->isNodeLimit) {
             check_node_limit(time, t);
         }
-        if ((load_rlx(t->search_i.nodes_searched) & 2047) == 0) {
+        if (((t->search_i.nodes_searched) & 2047) == 0) {
             communicate(time, position);
         }
-    } else if (load_rlx(thread_pool.stop)) {
+    } else if ((thread_pool.stop)) {
         time->stopped = 1;
     }
 
@@ -883,7 +884,7 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
         //legal_moves++;
 
         // increment nodes count
-        inc_rlx(t->search_i.nodes_searched);
+        t->search_i.nodes_searched++;
 
         prefetch_corrhist(position, t);
 
@@ -940,14 +941,14 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
 int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, SearchStack *ss, bool predicted_cut_node) {
     board *pos = &t->pos;
 
-    if (t->id == 0 && (load_rlx(t->search_i.nodes_searched) & 4095) == 0 && time->isNodeLimit) {
+    if (t->id == 0 && ((t->search_i.nodes_searched) & 4095) == 0 && time->isNodeLimit) {
         check_node_limit(time, t);
     }
     if (t->id == 0) {
-        if ((load_rlx(t->search_i.nodes_searched) & 2047) == 0) {
+        if (((t->search_i.nodes_searched) & 2047) == 0) {
             communicate(time, pos);
         }
-    } else if (load_rlx(thread_pool.stop)) {
+    } else if ((thread_pool.stop)) {
         time->stopped = 1;
     }
 
@@ -1248,7 +1249,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
                 prefetch_corrhist(pos, t);
                 
-                inc_rlx(t->search_i.nodes_searched);
+                t->search_i.nodes_searched++;
                 moves_seen++;
 
 
@@ -1366,9 +1367,10 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         if (!rootNode && isNotMated && !gives_check) {
             if (notTactical) {
                 int scaled_lmpThreshold = LMP_BASE + LMP_MULTIPLIER * lmrDepth * lmrDepth;
-                int lmpThreshold = (scaled_lmpThreshold / 1024) / (2 - improving);
+                int lmpThreshold =scaled_lmpThreshold>> ((improving)?
+                 (10):(11));
 
-                int history_adj_scaled = ((int64_t)moveHistory * LMP_HIST_MULT * 1024) / LMP_HIST_DIVISOR;
+                int history_adj_scaled = ((int64_t)moveHistory * LMP_HIST_MULT * 1024) / (1<<20);
                 history_adj_scaled = clamp(history_adj_scaled, -LMP_HIST_LIMIT_NEG, LMP_HIST_LIMIT_POS);
                 
                 lmpThreshold += history_adj_scaled / 1024;
@@ -1542,7 +1544,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
 
         // increment nodes count
-        inc_rlx(t->search_i.nodes_searched);
+        t->search_i.nodes_searched++;
 
         prefetch_corrhist(pos, t);
 
@@ -1561,7 +1563,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
             addMoveToHistoryList(noisyMoves, currentMove);
         }
 
-        uint64_t nodes_before_search = (t->id == 0) ? load_rlx(t->search_i.nodes_searched) : 0;
+        uint64_t nodes_before_search = (t->id == 0) ? (t->search_i.nodes_searched) : 0;
 
         int new_depth = depth - 1 + extensions;
 
@@ -1641,7 +1643,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         // ~5% chance of tipping the reduced depth by ±1 ply
         bool multithreaded_search = thread_pool.thread_count > 1;
         if (multithreaded_search) {
-            lmrReduction += (int)((load_rlx(t->search_i.nodes_searched) + (uint64_t)t->id * 23) % 102) - 51;
+            lmrReduction += (int)(((t->search_i.nodes_searched) + (uint64_t)t->id * 23) % 102) - 51;
         }
 
         lmrReduction /= 1024;
@@ -1675,7 +1677,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
             // ~5% chance of ±1 ply depth change
             bool multithreaded_search = thread_pool.thread_count > 1;
             if (multithreaded_search) {                
-                nonpv_reduction += (int)((load_rlx(t->search_i.nodes_searched) + (uint64_t)t->id * 23) % 1078) - 27;
+                nonpv_reduction += (int)(((t->search_i.nodes_searched) + (uint64_t)t->id * 23) % 1078) - 27;
             }
 
             nonpv_reduction /= 1024;
@@ -1707,7 +1709,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         takeBack(pos, &copyPosition);
 
         if (rootNode && t->id == 0) {
-            nodes_spent_table[currentMove & 4095] += load_rlx(t->search_i.nodes_searched) - nodes_before_search;
+            nodes_spent_table[currentMove & 4095] += (t->search_i.nodes_searched) - nodes_before_search;
         }
 
         if (time->stopped == 1) return 0;
@@ -1852,7 +1854,7 @@ int searchPosition(int depth, bool benchmark, ThreadData *t, my_time* time) {
     time->stopped = 0;
 
     // reset nodes counter
-    store_rlx(t->search_i.nodes_searched, 0);
+    t->search_i.nodes_searched=0;
 
     // reset thread selection fields
     t->search_i.depthCompleted = 0;
