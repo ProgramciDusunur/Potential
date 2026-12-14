@@ -219,33 +219,6 @@ static inline void apply_perspective_threat_updates(const v16u *restrict src,
         for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
             dst[base + k] = regs[k];
     }
-
-    // #pragma clang loop unroll(full)
-    // for (int chunk = 0; chunk < 4; chunk++) {
-    //     v16 regs[6];
-    //     int base = chunk * 6;
-
-    //     #pragma clang loop unroll(full)
-    //     for (int k = 0; k < 6; k++)
-    //         regs[k] = src[base + k];
-
-    //     for (int i = 0; i < num_adds; i++) {
-    //         const v16u *w = (const v16u *)weights->ft_threat_weights[adds[i]];
-    //         #pragma clang loop unroll(full)
-    //         for (int k = 0; k < 6; k++)
-    //             regs[k] += w[base + k];
-    //     }
-    //     for (int i = 0; i < num_subs; i++) {
-    //         const v16u *w = (const v16u *)weights->ft_threat_weights[subs[i]];
-    //         #pragma clang loop unroll(full)
-    //         for (int k = 0; k < 6; k++)
-    //             regs[k] -= w[base + k];
-    //     }
-
-    //     #pragma clang loop unroll(full)
-    //     for (int k = 0; k < 6; k++)
-    //         dst[base + k] = regs[k];
-    // }
 }
 
 void apply_threat_updates(board *pos, int prev_ply, int cur_ply, const ThreatUpdates *u) {
