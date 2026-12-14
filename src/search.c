@@ -341,9 +341,8 @@ void pick_next_move(int moveNum, moves *moveList, int *move_scores) {
 
     int bestIndex = best & 0xff;
 
-    int tempScore = move_scores[moveNum];
-    move_scores[moveNum] = move_scores[bestIndex];
-    move_scores[bestIndex] = tempScore;
+    move_scores[bestIndex] = move_scores[moveNum];
+    move_scores[moveNum] = best;
 
     uint16_t tempMove = moveList->moves[moveNum];
     moveList->moves[moveNum] = moveList->moves[bestIndex];
