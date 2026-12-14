@@ -54,10 +54,7 @@
   TUNE_INT NMP_BASE_REDUCTION = 5060;
   TUNE_INT NMP_DEPTH_MULTIPLIER = 268;
   TUNE_INT NMP_REDUCTION_DEPTH_MULT = 8804;
-  TUNE_INT NMP_EVAL_MULT = 147;
-  TUNE_INT NMP_FAILED_HIGH_HIST_BASE = 94;
-  TUNE_INT NMP_FAILED_HIGH_HIST_MULT = 29953;
-  TUNE_INT NMP_FAILED_HIGH_HIST_DIVISOR = 606;
+  TUNE_INT NMP_EVAL_MULT = 147;  
   TUNE_INT NMP_EVAL_BETA_MARGIN = 93;
   TUNE_INT NMP_VERIFICATION_MARGIN = 25;
   TUNE_INT NMP_REDUCTION_DIVISOR = 8983655;
@@ -1183,19 +1180,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
             // so we don't have care much about sub moves, reduce more them
             if (score >= beta - 60 && depth >= 2) {
                 depth--;
-            }
-
-
-            // store null move refutation move
-            ss->nmp_refutation_move = ss->move;
-
-            uint16_t nmp_ref_move = ss->nmp_refutation_move;
-            int nmp_depth = depth - R;
-
-            if (!isTactical(nmp_ref_move)) {
-                int refutation_bonus = NMP_FAILED_HIGH_HIST_BASE + (NMP_FAILED_HIGH_HIST_MULT * nmp_depth) / NMP_FAILED_HIGH_HIST_DIVISOR;
-                adjust_single_quiet_hist_entry(t, pos->side, nmp_ref_move, refutation_bonus);
-            }
+            }           
         }
     }
 
