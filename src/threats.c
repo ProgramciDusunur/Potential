@@ -95,17 +95,11 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
     // Fast ray pre-filtering: only compute magic attacks if a slider exists on that line
     U64 sliders = 0ULL;
     if (pseudo_rook_rays[sq] & rooks_queens) {
-        if (!r_computed) {
-            r_att = getRookAttacks(sq, occ);
-            r_computed = true;
-        }
+        r_att = getRookAttacks(sq, occ);
         sliders |= (r_att & rooks_queens);
     }
     if (pseudo_bishop_rays[sq] & bishops_queens) {
-        if (!b_computed) {
-            b_att = getBishopAttacks(sq, occ);
-            b_computed = true;
-        }
+        b_att = getBishopAttacks(sq, occ);
         sliders |= (b_att & bishops_queens);
     }
 
@@ -118,26 +112,22 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
             case N: case n: outgoing = getKnightAttacks(sq); break;
             case B: case b:
                 b_att = getBishopAttacks(sq, occ);
-                b_computed = true;
                 outgoing = b_att;
                 break;
             case R: case r:
                 r_att = getRookAttacks(sq, occ);
-                r_computed = true;
                 outgoing = r_att;
                 break;
             case Q: case q:
                 r_att = getRookAttacks(sq, occ);
                 b_att = getBishopAttacks(sq, occ);
-                r_computed = true;
-                b_computed = true;
                 outgoing = r_att | b_att;
                 break;
         }
         outgoing &= valid_targets;
         while (outgoing) {
             int to_sq = getLS1BIndex(outgoing);
-            popBit(outgoing, to_sq);
+            outgoing &= outgoing - 1;
 
             int target_piece = pos->mailbox[to_sq];
             record_threat_pair(u, piece, target_piece, sq, to_sq, w_ksq, b_ksq, is_add);
@@ -150,7 +140,7 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
 
         while (incoming) {
             int from_sq = getLS1BIndex(incoming);
-            popBit(incoming, from_sq);
+            incoming &= incoming - 1;
 
             // If a slider's attack to 'sq' passed through 'blocked_sq' (which was occupied before the move),
             // then that slider was blocked before the move and was NOT an incoming attacker to 'sq'!
@@ -190,6 +180,8 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
     }
 }
 
+#define CHUNK_NUM 2
+
 static inline void apply_perspective_threat_updates(const v16u *restrict src,
                                                     v16u *restrict dst,
                                                     const int *adds, int num_adds,
@@ -200,33 +192,60 @@ static inline void apply_perspective_threat_updates(const v16u *restrict src,
         }
         return;
     }
-
+    
     #pragma clang loop unroll(full)
-    for (int chunk = 0; chunk < 4; chunk++) {
-        v16 regs[6];
-        int base = chunk * 6;
+    for (int chunk = 0; chunk < CHUNK_NUM; chunk++) {
+        v16 regs[HIDDEN_VECS / CHUNK_NUM];
+        int base = chunk * (HIDDEN_VECS / CHUNK_NUM);
 
         #pragma clang loop unroll(full)
-        for (int k = 0; k < 6; k++)
+        for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
             regs[k] = src[base + k];
 
         for (int i = 0; i < num_adds; i++) {
             const v16u *w = (const v16u *)weights->ft_threat_weights[adds[i]];
             #pragma clang loop unroll(full)
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
                 regs[k] += w[base + k];
         }
         for (int i = 0; i < num_subs; i++) {
             const v16u *w = (const v16u *)weights->ft_threat_weights[subs[i]];
             #pragma clang loop unroll(full)
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
                 regs[k] -= w[base + k];
         }
 
         #pragma clang loop unroll(full)
-        for (int k = 0; k < 6; k++)
+        for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
             dst[base + k] = regs[k];
     }
+
+    // #pragma clang loop unroll(full)
+    // for (int chunk = 0; chunk < 4; chunk++) {
+    //     v16 regs[6];
+    //     int base = chunk * 6;
+
+    //     #pragma clang loop unroll(full)
+    //     for (int k = 0; k < 6; k++)
+    //         regs[k] = src[base + k];
+
+    //     for (int i = 0; i < num_adds; i++) {
+    //         const v16u *w = (const v16u *)weights->ft_threat_weights[adds[i]];
+    //         #pragma clang loop unroll(full)
+    //         for (int k = 0; k < 6; k++)
+    //             regs[k] += w[base + k];
+    //     }
+    //     for (int i = 0; i < num_subs; i++) {
+    //         const v16u *w = (const v16u *)weights->ft_threat_weights[subs[i]];
+    //         #pragma clang loop unroll(full)
+    //         for (int k = 0; k < 6; k++)
+    //             regs[k] -= w[base + k];
+    //     }
+
+    //     #pragma clang loop unroll(full)
+    //     for (int k = 0; k < 6; k++)
+    //         dst[base + k] = regs[k];
+    // }
 }
 
 void apply_threat_updates(board *pos, int prev_ply, int cur_ply, const ThreatUpdates *u) {
