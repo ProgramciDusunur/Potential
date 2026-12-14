@@ -154,6 +154,7 @@ bool move_gives_check(uint16_t move, board* pos, check_info_t* check_info) {
     uint8_t targetSquare = getMoveTarget(move);
     // attacker piece type
     uint8_t piece_type = getMovePromote(move) ? getMovePromotedPiece(pos->side, move) : pos->mailbox[sourceSquare];
+    piece_type = (piece_type >= 6) ? (piece_type - 6) : piece_type;
 
     if (!check_info->valid) {
         // opponent king square
@@ -174,7 +175,7 @@ bool move_gives_check(uint16_t move, board* pos, check_info_t* check_info) {
         check_info->valid = 1;
     }
 
-    return (check_info->check_mask[piece_type % 6] >> targetSquare) & 1ULL;
+    return (check_info->check_mask[piece_type] >> targetSquare) & 1ULL;
 }
 
 bool isMinor(int piece) {

@@ -302,7 +302,8 @@
 // position repetition detection
 int isRepetition(board* position) {
     // loop over repetition indicies range
-    for (int index = 0; index < position->repetitionIndex; index++) {
+    int lb = (position->repetitionIndex - position->fifty-1>=0)?(position->repetitionIndex - position->fifty-1):0;
+    for (int index = lb; index < position->repetitionIndex; index++) {
         // if we found the hash key same with a current
         if (position->repetitionTable[index] == position->hashKey) {
             // we found a repetition
@@ -340,15 +341,12 @@ void pick_next_move(int moveNum, moves *moveList, int *move_scores) {
 
     int bestIndex = best & 0xff;
 
-    if (bestIndex != moveNum) {
-        int tempScore = move_scores[moveNum];
-        move_scores[moveNum] = move_scores[bestIndex];
-        move_scores[bestIndex] = tempScore;
+    move_scores[bestIndex] = move_scores[moveNum];
+    move_scores[moveNum] = best;
 
-        uint16_t tempMove = moveList->moves[moveNum];
-        moveList->moves[moveNum] = moveList->moves[bestIndex];
-        moveList->moves[bestIndex] = tempMove;
-    }
+    uint16_t tempMove = moveList->moves[moveNum];
+    moveList->moves[moveNum] = moveList->moves[bestIndex];
+    moveList->moves[bestIndex] = tempMove;
 }
 
 void init_move_scores(moves *moveList, int *move_scores, uint16_t tt_move, ThreadData *t, SearchStack *ss) {
@@ -1366,7 +1364,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         if (!rootNode && isNotMated && !gives_check) {
             if (notTactical) {
                 int scaled_lmpThreshold = LMP_BASE + LMP_MULTIPLIER * lmrDepth * lmrDepth;
-                int lmpThreshold = (scaled_lmpThreshold / 1024) / (2 - improving);
+                int lmpThreshold = scaled_lmpThreshold >> ((improving)?(10):(11));
 
                 int history_adj_scaled = ((int64_t)moveHistory * LMP_HIST_MULT * 1024) / LMP_HIST_DIVISOR;
                 history_adj_scaled = clamp(history_adj_scaled, -LMP_HIST_LIMIT_NEG, LMP_HIST_LIMIT_POS);

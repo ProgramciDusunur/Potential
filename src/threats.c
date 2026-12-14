@@ -51,14 +51,16 @@ void record_threat_pair(ThreatUpdates *u, int attacker, int target, int from_sq,
                         int w_ksq, int b_ksq, bool is_add) {
     int wf = get_threat_feature(white, attacker, target, from_sq, to_sq, w_ksq);
     if (wf >= 0) {
-        if (is_add) u->white_adds[u->num_white_adds++] = wf;
-        else        u->white_subs[u->num_white_subs++] = wf;
+        int *arr = is_add ? u->white_adds : u->white_subs;
+        int *cnt = is_add ? &u->num_white_adds : &u->num_white_subs;
+        arr[(*cnt)++] = wf;
     }
 
     int bf = get_threat_feature(black, attacker, target, from_sq, to_sq, b_ksq);
     if (bf >= 0) {
-        if (is_add) u->black_adds[u->num_black_adds++] = bf;
-        else        u->black_subs[u->num_black_subs++] = bf;
+        int *arr = is_add ? u->black_adds : u->black_subs;
+        int *cnt = is_add ? &u->num_black_adds : &u->num_black_subs;
+        arr[(*cnt)++] = bf;
     }
 }
 
@@ -90,6 +92,17 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
     bool r_computed = false;
     bool b_computed = false;
 
+    // Fast ray pre-filtering: only compute magic attacks if a slider exists on that line
+    U64 sliders = 0ULL;
+    if (pseudo_rook_rays[sq] & rooks_queens) {
+        r_att = getRookAttacks(sq, occ);
+        sliders |= (r_att & rooks_queens);
+    }
+    if (pseudo_bishop_rays[sq] & bishops_queens) {
+        b_att = getBishopAttacks(sq, occ);
+        sliders |= (b_att & bishops_queens);
+    }
+
     // 1. Outgoing threats from 'piece' at 'sq' (if non-King)
     if (piece != K && piece != k) {
         U64 outgoing = 0ULL;
@@ -99,51 +112,27 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
             case N: case n: outgoing = getKnightAttacks(sq); break;
             case B: case b:
                 b_att = getBishopAttacks(sq, occ);
-                b_computed = true;
                 outgoing = b_att;
                 break;
             case R: case r:
                 r_att = getRookAttacks(sq, occ);
-                r_computed = true;
                 outgoing = r_att;
                 break;
             case Q: case q:
                 r_att = getRookAttacks(sq, occ);
                 b_att = getBishopAttacks(sq, occ);
-                r_computed = true;
-                b_computed = true;
                 outgoing = r_att | b_att;
                 break;
         }
         outgoing &= valid_targets;
         while (outgoing) {
             int to_sq = getLS1BIndex(outgoing);
-            popBit(outgoing, to_sq);
+            outgoing &= outgoing - 1;
 
             int target_piece = pos->mailbox[to_sq];
             record_threat_pair(u, piece, target_piece, sq, to_sq, w_ksq, b_ksq, is_add);
         }
-    }
-
-    // Fast ray pre-filtering: only compute magic attacks if a slider exists on that line
-    U64 sliders = 0ULL;
-    if (pseudo_rook_rays[sq] & rooks_queens) {
-        if (!r_computed) {
-            r_att = getRookAttacks(sq, occ);
-            r_computed = true;
-        }
-        sliders |= (r_att & rooks_queens);
-    }
-    if (pseudo_bishop_rays[sq] & bishops_queens) {
-        if (!b_computed) {
-            b_att = getBishopAttacks(sq, occ);
-            b_computed = true;
-        }
-        sliders |= (b_att & bishops_queens);
-    }
-
-    // 2. Incoming threats to 'piece' at 'sq' (if 'piece' is non-King)
-    if (piece != K && piece != k) {
+    
         U64 incoming = (getPawnAttacks(black, sq) & pos->bitboards[P])
                      | (getPawnAttacks(white, sq) & pos->bitboards[p])
                      | (getKnightAttacks(sq) & (pos->bitboards[N] | pos->bitboards[n]))
@@ -151,7 +140,7 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
 
         while (incoming) {
             int from_sq = getLS1BIndex(incoming);
-            popBit(incoming, from_sq);
+            incoming &= incoming - 1;
 
             // If a slider's attack to 'sq' passed through 'blocked_sq' (which was occupied before the move),
             // then that slider was blocked before the move and was NOT an incoming attacker to 'sq'!
@@ -191,6 +180,8 @@ void update_piece_threats_buffer(ThreatUpdates *u, board *pos, int piece, int sq
     }
 }
 
+#define CHUNK_NUM 2
+
 static inline void apply_perspective_threat_updates(const v16u *restrict src,
                                                     v16u *restrict dst,
                                                     const int *adds, int num_adds,
@@ -201,25 +192,32 @@ static inline void apply_perspective_threat_updates(const v16u *restrict src,
         }
         return;
     }
+    
+    #pragma clang loop unroll(full)
+    for (int chunk = 0; chunk < CHUNK_NUM; chunk++) {
+        v16 regs[HIDDEN_VECS / CHUNK_NUM];
+        int base = chunk * (HIDDEN_VECS / CHUNK_NUM);
 
-    for (int tile = 0; tile < HIDDEN_VECS; tile += TILE_VECS) {
-        v16 regs[TILE_VECS];
-        for (int k = 0; k < TILE_VECS; k++)
-            regs[k] = src[tile + k];
+        #pragma clang loop unroll(full)
+        for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
+            regs[k] = src[base + k];
 
         for (int i = 0; i < num_adds; i++) {
             const v16u *w = (const v16u *)weights->ft_threat_weights[adds[i]];
-            for (int k = 0; k < TILE_VECS; k++)
-                regs[k] += w[tile + k];
+            #pragma clang loop unroll(full)
+            for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
+                regs[k] += w[base + k];
         }
         for (int i = 0; i < num_subs; i++) {
             const v16u *w = (const v16u *)weights->ft_threat_weights[subs[i]];
-            for (int k = 0; k < TILE_VECS; k++)
-                regs[k] -= w[tile + k];
+            #pragma clang loop unroll(full)
+            for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
+                regs[k] -= w[base + k];
         }
 
-        for (int k = 0; k < TILE_VECS; k++)
-            dst[tile + k] = regs[k];
+        #pragma clang loop unroll(full)
+        for (int k = 0; k < HIDDEN_VECS / CHUNK_NUM; k++)
+            dst[base + k] = regs[k];
     }
 }
 

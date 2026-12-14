@@ -587,7 +587,7 @@ static inline int propagate_l3_to_out(const int32_t *input, int out_bucket) {
 
     for (int i = 0; i < L3; i++) {
         int32_t act = input[i];
-        if (!act) continue;
+        // if (!act) continue;
         out_sum += (int64_t)act * weights->l3w[i][out_bucket];
     }
 
@@ -739,22 +739,27 @@ void nnue_update_finny(ThreadData *t, board *pos, int side, int ply) {
     for (int piece = P; piece <= k; piece++) {
         U64 bitboard = pos->bitboards[piece];
         if (bitboard != entry->bitboard[piece]) {
-            U64 diff = bitboard ^ entry->bitboard[piece];
+            U64 diff = bitboard & (~entry->bitboard[piece]);
             while (diff) {
                 int square = getLS1BIndex(diff);
 
-                if (getBit(bitboard, square)) {
-                    if (side == white) {
-                        nnue_add_feature_white(pos, ply, piece, square);
-                    } else {
-                        nnue_add_feature_black(pos, ply, piece, square);
-                    }
+                if (side == white) {
+                    nnue_add_feature_white(pos, ply, piece, square);
                 } else {
-                    if (side == white) {
-                        nnue_sub_feature_white(pos, ply, piece, square);
-                    } else {
-                        nnue_sub_feature_black(pos, ply, piece, square);
-                    }
+                    nnue_add_feature_black(pos, ply, piece, square);
+                }
+
+                diff &= diff - 1;
+            }
+
+            diff = (~bitboard) & entry->bitboard[piece];
+            while (diff) {
+                int square = getLS1BIndex(diff);
+
+                if (side == white) {
+                    nnue_sub_feature_white(pos, ply, piece, square);
+                } else {
+                    nnue_sub_feature_black(pos, ply, piece, square);
                 }
 
                 diff &= diff - 1;
