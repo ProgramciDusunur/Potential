@@ -831,8 +831,13 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
 
     int move_scores[256];
 
+    // is king in check
+    int in_check = isSquareAttacked((position->side == white) ? getLS1BIndex(position->bitboards[K]) :
+                                    getLS1BIndex(position->bitboards[k]),
+                                    position->side ^ 1, position);
+
     const bool should_do_evasions =
-        !pvNode && tt_move && tt_flag != hashFlagBeta && !isTactical(tt_move);
+        (!pvNode && tt_move && tt_flag != hashFlagBeta && !isTactical(tt_move)) || in_check;
 
     // generate moves
     if (should_do_evasions) {
