@@ -50,9 +50,6 @@ void init_all(void) {
 
 
 int main(int argc, char* argv[]) {    
-    #if !defined(__x86_64__)
-    asdjkhajsk
-    #endif
     // init main thread
     init_threads(1);
 
