@@ -1448,9 +1448,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
                 // Double Extension                
                 /*int doubleMargin = DOUBLE_EXTENSION_MARGIN - (moveHistory / 512) - (pawnHistoryValue / 384) - (corrplexity_value / 16);
                 doubleMargin -= correction_adj;
-                doubleMargin += isCapture * 75;
-                doubleMargin += isPromotion * 0; 
-                doubleMargin += tactical * 40;*/
+                doubleMargin += isCapture * 75;*/
 
                 int doubleMargin = DOUBLE_EXTENSION_MARGIN;
                 if (!pvNode && singularScore <= singularBeta - doubleMargin) {
