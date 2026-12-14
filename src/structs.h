@@ -254,7 +254,7 @@ typedef struct {
 } SearchData;
 
 typedef struct {
-     uint64_t nodes_searched;
+    _Atomic uint64_t nodes_searched;
     int16_t seldepth;
     int16_t rootDepth;
     int score;
