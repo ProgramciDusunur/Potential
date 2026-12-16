@@ -850,8 +850,8 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
 
     int futilityValue = bestScore + 100;
 
-    // legal moves counter
-    //int legal_moves = 0;    
+    // moves seen counter
+    int moves_seen = 0;    
     
     struct copyposition copyPosition;
     // preserve board state once before move loop
@@ -883,7 +883,7 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
         prefetch_tt_early(position, move);
         legal_make_move(move, position, t);
 
-        //legal_moves++;
+        moves_seen++;
 
         // increment nodes count
         inc_rlx(t->search_i.nodes_searched);
@@ -921,7 +921,12 @@ int quiescence(int alpha, int beta, ThreadData *t, my_time* time, SearchStack *s
                 break;
             }
         }
-    }    
+    }
+
+    if (moves_seen == 0 && in_check) {        
+        // checkmate
+        return -mateValue + position->ply;        
+    }
 
     uint8_t hashFlag = hashFlagNone;
     if (alpha >= beta) {
