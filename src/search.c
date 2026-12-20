@@ -1129,6 +1129,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
         /* search moves with reduced depth to find beta cutoffs
            depth - R where R is a reduction limit */
+        (ss + 1)->nmp_refutation_move = 0;
         score = -negamax(-beta, -beta + 1, depth - R, t, time, ss + 1, !predicted_cut_node);
 
         // decrement ply
@@ -1185,12 +1186,12 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
 
             // store null move refutation move
-            ss->nmp_refutation_move = ss->move;
+            ss->nmp_refutation_move = (ss + 1)->nmp_refutation_move;
 
             uint16_t nmp_ref_move = ss->nmp_refutation_move;
             int nmp_depth = depth - R;
 
-            if (!isTactical(nmp_ref_move)) {
+            if (nmp_ref_move && !isTactical(nmp_ref_move)) {
                 int refutation_bonus = NMP_FAILED_HIGH_HIST_BASE + (NMP_FAILED_HIGH_HIST_MULT * nmp_depth) / NMP_FAILED_HIGH_HIST_DIVISOR;
                 adjust_single_quiet_hist_entry(t, pos->side, nmp_ref_move, refutation_bonus);
             }
@@ -1837,6 +1838,8 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         // store hash entry with the score equal to alpha
         writeHashEntry(pos_key, bestScore, raw_eval, bestMove, depth, hashFlag, tt_pv, pos, pos->fifty);
     }
+    ss->nmp_refutation_move = bestMove;
+
     // node (move) fails low
     return bestScore;
 }
