@@ -24,8 +24,8 @@ endif
 CFLAGS += -DCOMMIT_SHA=$(COMMIT_SHA)
 NAME        := Potential
 
-NET_TAG  := fine-tune
-NET      := potential-384hl-ti-9-fine.bin
+NET_TAG  := ti-11
+NET      := potential-384hl-ti-11-deblunder-exp.bin
 NET_URL  := https://github.com/ProgramciDusunur/Potential-nets/releases/download/$(NET_TAG)/$(NET)
 EVALFILE ?= $(NET)
 
