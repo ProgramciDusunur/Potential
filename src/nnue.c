@@ -320,9 +320,15 @@ static inline __m512i dpbusd_512(__m512i acc, __m512i a, __m512i b) {
 #if defined(__AVX512VNNI__)
     return _mm512_dpbusd_epi32(acc, a, b);
 #else
-    __m512i prod16 = _mm512_maddubs_epi16(a, b);
-    __m512i sum32 = _mm512_madd_epi16(prod16, _mm512_set1_epi16(1));
-    return _mm512_add_epi32(acc, sum32);
+    const __m512i low_mask = _mm512_set1_epi8(0x7f);
+    const __m512i ones = _mm512_set1_epi16(1);
+    __m512i a_lo = _mm512_and_si512(a, low_mask);
+    __m512i a_hi = _mm512_sub_epi8(a, a_lo);
+    __m512i p_lo = _mm512_maddubs_epi16(a_lo, b);
+    __m512i p_hi = _mm512_maddubs_epi16(a_hi, b);
+    __m512i s_lo = _mm512_madd_epi16(p_lo, ones);
+    __m512i s_hi = _mm512_madd_epi16(p_hi, ones);
+    return _mm512_add_epi32(acc, _mm512_add_epi32(s_lo, s_hi));
 #endif
 }
 
@@ -378,9 +384,15 @@ static inline __m256i dpbusd_256(__m256i acc, __m256i a, __m256i b) {
 #if defined(__AVX_VNNI__)
     return _mm256_dpbusd_epi32(acc, a, b);
 #else
-    __m256i prod16 = _mm256_maddubs_epi16(a, b);
-    __m256i sum32 = _mm256_madd_epi16(prod16, _mm256_set1_epi16(1));
-    return _mm256_add_epi32(acc, sum32);
+    const __m256i low_mask = _mm256_set1_epi8(0x7f);
+    const __m256i ones = _mm256_set1_epi16(1);
+    __m256i a_lo = _mm256_and_si256(a, low_mask);
+    __m256i a_hi = _mm256_sub_epi8(a, a_lo);
+    __m256i p_lo = _mm256_maddubs_epi16(a_lo, b);
+    __m256i p_hi = _mm256_maddubs_epi16(a_hi, b);
+    __m256i s_lo = _mm256_madd_epi16(p_lo, ones);
+    __m256i s_hi = _mm256_madd_epi16(p_hi, ones);
+    return _mm256_add_epi32(acc, _mm256_add_epi32(s_lo, s_hi));
 #endif
 }
 
