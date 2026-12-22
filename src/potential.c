@@ -18,6 +18,10 @@
 #include "cuckoo.h"
 #include "threats.h"
 
+#if !((defined(USE_AVX512) && !defined(__AVX512VNNI__)) || (!defined(USE_AVX512) && defined(USE_AVX2) && !defined(__AVX_VNNI__)))
+#error "only targets non-VNNI AVX2/AVX512 builds"
+#endif
+
 
 
 
