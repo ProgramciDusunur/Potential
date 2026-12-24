@@ -17,6 +17,7 @@
 #include "nnue.h"
 #include "cuckoo.h"
 #include "threats.h"
+#include "tf_eval.h"
 
 
 
@@ -44,6 +45,9 @@ void init_all(void) {
     init_threat_geometry();
     init_threat_sliders();
     init_nnue();
+#ifdef USE_TRANSFORMER
+    tf_init(NULL);
+#endif
     
 }
 

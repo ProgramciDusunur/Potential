@@ -6,6 +6,7 @@
 #include "spsa.h"
 #include "utils.h"
 #include "nnue.h"
+#include "tf_eval.h"
 #include <stdint.h>
 
 // Mirror Score Array
@@ -566,9 +567,13 @@ int get_material_phase(const board* pos) {
 }
 
 int evaluate(board* position) {
+#ifdef USE_TRANSFORMER
+    return tf_evaluate_pos(position);
+#else
     int eval = nnue_evaluate_pos(position);
     int phase = get_material_phase(position);
     return eval * (25000 + phase) / 32768;
+#endif
 }
 
 
