@@ -1569,7 +1569,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
         // Reduce More
         if (predicted_cut_node) {
-            lmrReduction += CUT_NODE_LMR_SCALAR + !tt_move * CUT_NODE_LMR_NO_TT_SCALAR;
+            lmrReduction += (CUT_NODE_LMR_SCALAR + !tt_move * CUT_NODE_LMR_NO_TT_SCALAR) * clamp(50 - moves_seen + depth, 0, 64);
         }
 
         if (tt_pv && tt_hit && tt_score <= alpha) {
