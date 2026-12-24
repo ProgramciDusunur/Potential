@@ -1485,8 +1485,8 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
             }
 
             // Multicut
-            else if (singularBeta >= beta) {
-                return singularBeta;
+            else if (singularScore >= beta && !is_decisive(singularScore)) {
+                return singularScore;
             }
 
             // Negative Extensions
