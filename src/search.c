@@ -1179,7 +1179,7 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
 
             // Even if our opponent has an argument, it only narrowly escapes being cut-off, 
             // so we don't have care much about sub moves, reduce more them
-            if (score >= beta - 60 + depth * 5 && depth >= 2) {
+            if (score >= beta - 60 + depth * 3 && depth >= 2) {
                 depth--;
             }
 
