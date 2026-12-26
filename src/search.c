@@ -1347,10 +1347,10 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
         int moveHistory = 0;
 
         if (notTactical) {
+            int conthist_score = (getContinuationHistoryScore(t, 1, currentMove, ss) + 
+                             getContinuationHistoryScore(t, 4, currentMove, ss)) / 2;
             moveHistory = t->search_d.quietHistory[pos->side][source_square][target_square]
-                          [is_square_threatened(pos, source_square)][is_square_threatened(pos, target_square)] +
-                          getContinuationHistoryScore(t, 1, currentMove, ss) + 
-                          getContinuationHistoryScore(t, 4, currentMove, ss);
+                          [is_square_threatened(pos, source_square)][is_square_threatened(pos, target_square)] + conthist_score;
             
             pawnHistoryValue = t->shared_history->pawnHistory[pos->pawnKey & t->shared_history->pawn_history_mask][piece][target_square];
         } else {
