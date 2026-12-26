@@ -1405,6 +1405,11 @@ int negamax(int alpha, int beta, int depth, ThreadData *t, my_time* time, Search
                     }
                     break;
                 }
+
+                // Capture History Pruning
+                if (lmrDepth <= 5 && !in_check && moveHistory < lmrDepth * lmrDepth * -2048) {
+                    break;
+                }
             }            
         }
 
