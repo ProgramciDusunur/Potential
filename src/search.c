@@ -160,7 +160,7 @@
     ║ Futility Pruning   ║
     ╚════════════════════╝*/
   TUNE_INT FUTILITY_PRUNING_OFFSET[] = {0, 90, 44, 22, 11, 6};
-  TUNE_INT FP_DEPTH = 10;
+  TUNE_INT FP_DEPTH = 15;
   TUNE_INT FP_MARGIN = 61;
   TUNE_INT FP_QUAD_MULT = 51394;
   TUNE_INT FP_QUAD_DIVISOR = 1041;
