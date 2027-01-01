@@ -29,7 +29,7 @@
 #define OUTPUT_BUCKETS 8
 #define INPUT_BUCKETS 16
 
-#define SCALE 383
+#define SCALE 382
 
 struct Weights {
     int16_t ftw[INPUT_BUCKETS][12][64][L1];           // (feature weights)
