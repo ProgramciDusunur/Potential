@@ -302,6 +302,7 @@ static bool nnue_initialized = false;
 
 void init_nnue(void) {
     if (nnue_initialized) return;
+    init_pawn_pawn_masks();
     for (int b = 0; b < OUTPUT_BUCKETS; b++) {
         for (int t = 0; t < 2 * L1 / 4; t++) {
             for (int j = 0; j < L2; j++) {
@@ -715,12 +716,42 @@ void nnue_refresh_threat_accumulator(board *pos) {
                           (v16u *)pos->threat_accum_black[ply]);
 }
 
+static inline void accumulate_pawn_pawn(v16u *accum, const int *feats, int count) {
+    for (int tile = 0; tile < HIDDEN_VECS; tile += TILE_VECS) {
+        v16 regs[TILE_VECS];
+
+        for (int k = 0; k < TILE_VECS; k++)
+            regs[k] = accum[tile + k];
+
+        for (int f = 0; f < count; f++) {
+            const v16u *w = (const v16u *)weights->ft_pp_weights[feats[f]];
+            for (int k = 0; k < TILE_VECS; k++)
+                regs[k] += w[tile + k];
+        }
+
+        for (int k = 0; k < TILE_VECS; k++)
+            accum[tile + k] = regs[k];
+    }
+}
+
 int nnue_evaluate_pos(board *pos) {
     int ply = pos->accum_ply < (maxPly + 1) ? pos->accum_ply : (maxPly + 1);
     const int16_t *stm_h  = (const int16_t *)((pos->side == white) ? pos->accum_white[ply] : pos->accum_black[ply]);
-    const int16_t *stm_t  = (const int16_t *)((pos->side == white) ? pos->threat_accum_white[ply] : pos->threat_accum_black[ply]);
     const int16_t *nstm_h = (const int16_t *)((pos->side == white) ? pos->accum_black[ply] : pos->accum_white[ply]);
-    const int16_t *nstm_t = (const int16_t *)((pos->side == white) ? pos->threat_accum_black[ply] : pos->threat_accum_white[ply]);
+
+    __attribute__((aligned(64))) int16_t pp_white[L1];
+    __attribute__((aligned(64))) int16_t pp_black[L1];
+    memcpy(pp_white, pos->threat_accum_white[ply], L1 * sizeof(int16_t));
+    memcpy(pp_black, pos->threat_accum_black[ply], L1 * sizeof(int16_t));
+
+    int w_pp_feats[MAX_ACTIVE_PAWN_PAIRS], b_pp_feats[MAX_ACTIVE_PAWN_PAIRS];
+    int w_pp_count = 0, b_pp_count = 0;
+    get_all_pawn_pawn_features(pos, w_pp_feats, &w_pp_count, b_pp_feats, &b_pp_count);
+    accumulate_pawn_pawn((v16u *)pp_white, w_pp_feats, w_pp_count);
+    accumulate_pawn_pawn((v16u *)pp_black, b_pp_feats, b_pp_count);
+
+    const int16_t *stm_t  = (pos->side == white) ? pp_white : pp_black;
+    const int16_t *nstm_t = (pos->side == white) ? pp_black : pp_white;
 
     int piece_count = countBits(pos->occupancies[both]);
     int out_bucket = (piece_count - 2) / 4;

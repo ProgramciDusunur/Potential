@@ -24,8 +24,8 @@ endif
 CFLAGS += -DCOMMIT_SHA=$(COMMIT_SHA)
 NAME        := Potential
 
-NET_TAG  := ti-10
-NET      := potential-384hl-ti-10-transformer-relabeled-3-50-blend.bin
+NET_TAG  := pp
+NET      := potential-384hl-tipp-11.bin
 NET_URL  := https://github.com/ProgramciDusunur/Potential-nets/releases/download/$(NET_TAG)/$(NET)
 EVALFILE ?= $(NET)
 
